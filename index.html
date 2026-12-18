@@ -1353,8 +1353,22 @@
             });
         });
     </script>
+<style>
+  #admin-float-btn,
+  #admin-logout-btn,
+  .sb-del {
+    display: none;
+  }
+  body.is-admin #admin-float-btn {
+    display: block;
+  }
+  body.is-admin #admin-logout-btn {
+    display: block;
+  }
+  body.is-admin .sb-del {
+    display: block;
+  }
 
-    <style>
   #admin-float-btn {
     position: fixed;
     bottom: 20px;
@@ -1368,13 +1382,28 @@
     font-weight: bold;
     cursor: pointer;
     z-index: 9998;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  }
+  #admin-logout-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #dc2626;
+    color: #fff;
+    border: none;
+    padding: 10px 14px;
+    border-radius: 30px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 9998;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   }
   #admin-modal {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.65);
+    background: rgba(0, 0, 0, 0.65);
     z-index: 9999;
     align-items: center;
     justify-content: center;
@@ -1391,8 +1420,13 @@
     direction: rtl;
     font-family: sans-serif;
   }
-  .admin-box h3 { margin: 0 0 12px; font-size: 18px; }
-  .admin-box input, .admin-box textarea, .admin-box select {
+  .admin-box h3 {
+    margin: 0 0 12px;
+    font-size: 18px;
+  }
+  .admin-box input,
+  .admin-box textarea,
+  .admin-box select {
     width: 100%;
     padding: 10px;
     margin-bottom: 10px;
@@ -1435,7 +1469,7 @@
     border-radius: 12px;
     overflow: hidden;
     background: #fff;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
     display: flex;
     flex-direction: column;
   }
@@ -1452,11 +1486,30 @@
     flex-shrink: 0;
     scroll-snap-align: start;
   }
-  .sb-info { padding: 12px; flex: 1; }
-  .sb-info h4 { margin: 0 0 6px; font-size: 16px; }
-  .sb-price { font-weight: bold; color: #16a34a; font-size: 16px; margin-bottom: 6px; }
-  .sb-meta { font-size: 12px; color: #555; margin-bottom: 6px; }
-  .sb-desc { font-size: 13px; color: #333; margin-bottom: 10px; }
+  .sb-info {
+    padding: 12px;
+    flex: 1;
+  }
+  .sb-info h4 {
+    margin: 0 0 6px;
+    font-size: 16px;
+  }
+  .sb-price {
+    font-weight: bold;
+    color: #16a34a;
+    font-size: 16px;
+    margin-bottom: 6px;
+  }
+  .sb-meta {
+    font-size: 12px;
+    color: #555;
+    margin-bottom: 6px;
+  }
+  .sb-desc {
+    font-size: 13px;
+    color: #333;
+    margin-bottom: 10px;
+  }
   .sb-btn {
     width: 100%;
     padding: 9px;
@@ -1480,11 +1533,12 @@
   }
 </style>
 
-<!-- مكان ظهور المنتوجات الجديدة -->
+<!-- مكان ظهور المنتوجات -->
 <div id="supabase-catalog"></div>
 
-<!-- زر مخبي ليك باش تحلي فورم الإضافة -->
-<button id="admin-float-btn" onclick="openAdmin()">+ Créer un article</button>
+<!-- أزرار الأدمن (تظهر كان ليك) -->
+<button id="admin-float-btn" type="button" onclick="openAdmin()">+ Créer un article</button>
+<button id="admin-logout-btn" type="button" onclick="logoutAdmin()">خروج أدمن</button>
 
 <!-- نافذة إضافة منتوج -->
 <div id="admin-modal">
@@ -1501,23 +1555,40 @@
     <label style="font-size:13px; display:block; margin-bottom:4px;">اختر تصويرة ولا برشا تصاور:</label>
     <input type="file" id="p-images" accept="image/*" multiple>
     <textarea id="p-desc" rows="3" placeholder="الوصف (Description)"></textarea>
-    <button class="publish-btn" id="pub-btn" onclick="publishProduct()">Publier</button>
-    <button class="close-btn" onclick="closeAdmin()">إلغاء</button>
+    <button class="publish-btn" id="pub-btn" type="button" onclick="publishProduct()">Publier</button>
+    <button class="close-btn" type="button" onclick="closeAdmin()">إلغاء</button>
   </div>
 </div>
 
 <script>
   const SB_URL = "https://mxtvrvvgxolvddtfuitl.supabase.co";
   const SB_KEY = "sb_publishable_cfZNIxha95BLLwJdqxvqCQ_brMlFhZZ";
-  const ADMIN_PASS = "1234"; // 👈 بدّل الكود السري هذا كيما تحب
+  const ADMIN_PASS = "nidhal12ammar";
+
+  function checkAdminAccess() {
+    const hash = window.location.hash || "";
+    const params = new URLSearchParams(hash.replace(/^#/, ""));
+    const codeFromUrl = params.get("admin");
+
+    if (codeFromUrl === ADMIN_PASS) {
+      document.body.classList.add("is-admin");
+      sessionStorage.setItem("tm_admin", "1");
+    } else if (sessionStorage.getItem("tm_admin") === "1") {
+      document.body.classList.add("is-admin");
+    } else {
+      document.body.classList.remove("is-admin");
+    }
+  }
+
+  function logoutAdmin() {
+    sessionStorage.removeItem("tm_admin");
+    document.body.classList.remove("is-admin");
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
 
   function openAdmin() {
-    const code = prompt("ادخل الكود السري:");
-    if (code === ADMIN_PASS) {
-      document.getElementById("admin-modal").style.display = "flex";
-    } else if (code !== null) {
-      alert("كود غلط!");
-    }
+    if (!document.body.classList.contains("is-admin")) return;
+    document.getElementById("admin-modal").style.display = "flex";
   }
 
   function closeAdmin() {
@@ -1534,6 +1605,8 @@
   }
 
   async function publishProduct() {
+    if (!document.body.classList.contains("is-admin")) return;
+
     const name = document.getElementById("p-name").value.trim();
     const price = parseFloat(document.getElementById("p-price").value);
     const colors = document.getElementById("p-colors").value.trim();
@@ -1581,13 +1654,22 @@
   }
 
   async function deleteProduct(id) {
-    const code = prompt("ادخل الكود السري باش تفسخ:");
-    if (code !== ADMIN_PASS) return;
+    if (!document.body.classList.contains("is-admin")) return;
+    if (!confirm("متأكد تحب تفسخ المنتوج هذا؟")) return;
+
     await fetch(`${SB_URL}/rest/v1/products?id=eq.${id}`, {
       method: "DELETE",
       headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` }
     });
     loadProducts();
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
   async function loadProducts() {
@@ -1600,25 +1682,28 @@
 
     box.innerHTML = list.map(p => {
       const imgs = (p.images && p.images.length)
-        ? p.images.map(src => `<img src="${src}" alt="${p.name}">`).join("")
+        ? p.images.map(src => `<img src="${src}" alt="${escapeHtml(p.name)}">`).join("")
         : "";
-      const shipText = Number(p.shipping) === 0 ? "توصيل مجاني" : `توصيل ${p.shipping} د.ت`;
+      const shipText = Number(p.shipping) === 0 ? "توصيل مجاني" : `توصيل ${Number(p.shipping)} د.ت`;
+      const safeNameJs = String(p.name || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       return `
         <div class="sb-card">
           ${imgs ? `<div class="sb-gallery">${imgs}</div>` : ""}
           <div class="sb-info">
-            <h4>${p.name}</h4>
-            <div class="sb-price">${p.price} د.ت</div>
-            <div class="sb-meta">${shipText}${p.colors ? " • الألوان: " + p.colors : ""}</div>
-            ${p.description ? `<div class="sb-desc">${p.description}</div>` : ""}
-            <button class="sb-btn" onclick="if(typeof addToCart==='function'){addToCart('${p.name.replace(/'/g,"\\'")}', ${Number(p.price)})}else{alert('تمت إضافة ${p.name.replace(/'/g,"\\'")}')}">أضف إلى السلة</button>
-            <button class="sb-del" onclick="deleteProduct(${p.id})">حذف (أدمن)</button>
+            <h4>${escapeHtml(p.name)}</h4>
+            <div class="sb-price">${Number(p.price)} د.ت</div>
+            <div class="sb-meta">${shipText}${p.colors ? " • الألوان: " + escapeHtml(p.colors) : ""}</div>
+            ${p.description ? `<div class="sb-desc">${escapeHtml(p.description)}</div>` : ""}
+            <button class="sb-btn" type="button" onclick="if(typeof addToCart==='function'){addToCart('${safeNameJs}', ${Number(p.price)})}else{alert('تمت إضافة ${safeNameJs}')}">أضف إلى السلة</button>
+            <button class="sb-del" type="button" onclick="deleteProduct(${Number(p.id)})">حذف (أدمن)</button>
           </div>
         </div>
       `;
     }).join("");
   }
 
+  checkAdminAccess();
+  window.addEventListener("hashchange", checkAdminAccess);
   loadProducts();
 </script>
 </body>
