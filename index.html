@@ -267,6 +267,51 @@
             .nav-bar > ul { flex-wrap: wrap; gap: 5px; }
             .form-row { flex-direction: column; }
         }
+        product-card { cursor: pointer; }
+        #product-detail-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 10001;
+            padding: 15px;
+        }
+        .detail-card {
+            background: #fff;
+            width: 100%;
+            max-width: 650px;
+            border-radius: 12px;
+            padding: 20px;
+            position: relative;
+            max-height: 92vh;
+            overflow-y: auto;
+        }
+        #detail-main-img {
+            width: 100%;
+            height: 320px;
+            object-fit: cover;
+            border-radius: 10px;
+            background: #f3f4f6;
+        }
+        .detail-thumbs {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
+        .detail-thumbs img {
+            width: 68px;
+            height: 68px;
+            object-fit: cover;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            flex-shrink: 0;
+        }
+        .detail-thumbs img.active { border-color: #ffcc00; }
     </style>
 </head>
 <body>
@@ -441,6 +486,18 @@
             <div id="orders-list"></div>
         </div>
     </div>
+    <div id="product-detail-modal" onclick="if(event.target===this) closeProductDetail()">
+        <div class="detail-card">
+            <span class="close-modal" onclick="closeProductDetail()">&times;</span>
+            <img id="detail-main-img" src="" alt="">
+            <div class="detail-thumbs" id="detail-thumbs"></div>
+            <h3 id="detail-title" style="margin:14px 0 6px; color:#0b132b;"></h3>
+            <div id="detail-price" style="font-size:20px; font-weight:bold; color:#e63946; margin-bottom:6px;"></div>
+            <div id="detail-meta" style="font-size:13px; color:#555; margin-bottom:10px;"></div>
+            <p id="detail-desc" style="font-size:14px; color:#333; line-height:1.6; margin-bottom:16px;"></p>
+            <button type="button" class="add-to-cart-btn" id="detail-add-btn" style="width:100%; margin:0; padding:12px;">أضف إلى السلة</button>
+        </div>
+    </div>
 
     <!-- الفوتر (الحقوق في اللوطة) -->
     <footer class="main-footer">
@@ -573,13 +630,89 @@
             });
             loadProducts();
         }
-
-        function renderProducts(list) {
+function renderProducts(list) {
             const grid = document.getElementById("productsGrid");
             if (!grid) return;
             if (!list.length) {
                 grid.innerHTML = "<p style='grid-column:1/-1;text-align:center;color:#666;padding:30px;'>لا توجد منتجات معروضة حالياً.</p>";
                 return;
+            }
+            grid.innerHTML = list.map(p => {
+                const imgs = Array.isArray(p.images) ? p.images.map(src => `<img src="${src}" alt="${escapeHtml(p.name)}">`).join("") : "";
+                const shipText = Number(p.shipping) === 0 ? "توصيل مجاني" : `توصيل ${Number(p.shipping || 8)} د.ت`;
+                const safeName = String(p.name || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+                const safeColors = String(p.colors || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+                return `
+                    <div class="product-card" onclick="openProductDetail(${Number(p.id)})">
+                        <div class="product-image">${imgs}</div>
+                        <div class="product-title">${escapeHtml(p.name)}</div>
+                        <div class="product-price">${Number(p.price)} د.ت</div>
+                        <div class="product-meta">${shipText}${p.colors ? " • الألوان: " + escapeHtml(p.colors) : ""}</div>
+                        ${p.description ? `<div class="product-desc">${escapeHtml(p.description)}</div>` : `<div class="product-desc"></div>`}
+                        <button type="button" class="add-to-cart-btn" onclick="event.stopPropagation(); addToCart('${safeName}', ${Number(p.price)}, ${Number(p.shipping || 0)}, '${safeColors}')">أضف إلى السلة</button>
+                        <button type="button" class="sb-del" onclick="event.stopPropagation(); deleteProduct(${Number(p.id)})">حذف (أدمن)</button>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function openProductDetail(id) {
+            const p = supabaseProducts.find(item => Number(item.id) === Number(id));
+            if (!p) return;
+
+            const imgs = Array.isArray(p.images) && p.images.length ? p.images : [""];
+            const mainImg = document.getElementById("detail-main-img");
+            const thumbs = document.getElementById("detail-thumbs");
+
+            mainImg.src = imgs[0];
+            mainImg.alt = p.name || "";
+
+            thumbs.innerHTML = imgs.length > 1 ? imgs.map((src, i) =>
+                `<img src="${src}" class="${i === 0 ? 'active' : ''}" onclick="document.getElementById('detail-main-img').src='${src}'; document.querySelectorAll('#detail-thumbs img').forEach(el=>el.classList.remove('active')); this.classList.add('active');">`
+            ).join("") : "";
+
+            document.getElementById("detail-title").textContent = p.name || "";
+            document.getElementById("detail-price").textContent = `${Number(p.price)} د.ت`;
+            const shipText = Number(p.shipping) === 0 ? "توصيل مجاني" : `توصيل ${Number(p.shipping || 8)} د.ت`;
+            document.getElementById("detail-meta").textContent = `${shipText}${p.colors ? " • الألوان: " + p.colors : ""}`;
+            document.getElementById("detail-desc").textContent = p.description || "";
+
+            document.getElementById("detail-add-btn").onclick = () => {
+                addToCart(p.name, Number(p.price), Number(p.shipping || 0), p.colors || "");
+                closeProductDetail();
+            };
+
+            document.getElementById("product-detail-modal").style.display = "flex";
+        }
+
+        function closeProductDetail() {
+            document.getElementById("product-detail-modal").style.display = "none";
+        }
+       function renderProducts(list) {
+            const grid = document.getElementById("productsGrid");
+            if (!grid) return;
+            if (!list.length) {
+                grid.innerHTML = "<p style='grid-column:1/-1;text-align:center;color:#666;padding:30px;'>لا توجد منتجات معروضة حالياً.</p>";
+                return;
+            }
+            grid.innerHTML = list.map(p => {
+                const imgs = Array.isArray(p.images) ? p.images.map(src => `<img src="${src}" alt="${escapeHtml(p.name)}">`).join("") : "";
+                const shipText = Number(p.shipping) === 0 ? "توصيل مجاني" : `توصيل ${Number(p.shipping || 8)} د.ت`;
+                const safeName = String(p.name || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+                const safeColors = String(p.colors || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+                return `
+                    <div class="product-card" onclick="openProductDetail(${Number(p.id)})">
+                        <div class="product-image">${imgs}</div>
+                        <div class="product-title">${escapeHtml(p.name)}</div>
+                        <div class="product-price">${Number(p.price)} د.ت</div>
+                        <div class="product-meta">${shipText}${p.colors ? " • الألوان: " + escapeHtml(p.colors) : ""}</div>
+                        ${p.description ? `<div class="product-desc">${escapeHtml(p.description)}</div>` : `<div class="product-desc"></div>`}
+                        <button type="button" class="add-to-cart-btn" onclick="event.stopPropagation(); addToCart('${safeName}', ${Number(p.price)}, ${Number(p.shipping || 0)}, '${safeColors}')">أضف إلى السلة</button>
+                        <button type="button" class="sb-del" onclick="event.stopPropagation(); deleteProduct(${Number(p.id)})">حذف (أدمن)</button>
+                    </div>
+                `;
+            }).join("");
+        }
             }
             grid.innerHTML = list.map(p => {
                 const imgs = Array.isArray(p.images) ? p.images.map(src => `<img src="${src}" alt="${escapeHtml(p.name)}">`).join("") : "";
