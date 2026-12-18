@@ -1636,7 +1636,10 @@
         body: JSON.stringify({ name, price, colors, shipping, description, images })
       });
 
-      if (!res.ok) throw new Error("فشل الحفظ");
+      if (!res.ok) {
+  const errText = await res.text();
+  throw new Error(res.status + " - " + errText);
+}
 
       document.getElementById("p-name").value = "";
       document.getElementById("p-price").value = "";
@@ -1646,7 +1649,7 @@
       closeAdmin();
       loadProducts();
     } catch (e) {
-      alert("صار خطأ، عاود جرّب!");
+      alert("خطأ: " + (e.message || e));
     } finally {
       btn.textContent = "Publier";
       btn.disabled = false;
