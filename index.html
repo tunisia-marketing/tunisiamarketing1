@@ -1000,358 +1000,327 @@
             <p>© 2026 Tunisia Marketing - جميع الحقوق محفوظة</p>
         </div>
     </footer>
+ </div>
+<script>
+        const SB_URL = "https://mxtvrvvgxolvddtfuitl.supabase.co";
+        const SB_KEY = "sb_publishable_cfZNIxha95BLLwJdqxvqCQ_brMlFhZZ";
+        const ADMIN_PASS = "nidhal12ammar";
 
-    <script>
-        const FB_PAGE_URL = "https://www.facebook.com/share/1J2ToVMAkv/";
-        const MESSENGER_TARGET = "104369852766008"; // بدّله بـ username أو Page ID متع الصفحة كي يفتح m.me مباشرة
+        const products = [];
+        let supabaseProducts = [];
+        let cart = JSON.parse(localStorage.getItem("tm_cart") || "[]");
+        let toastTimer = null;
 
-        const products = [
-            {
-                image: "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=500&q=80",
-                title: "طنجرة كهربائية متعددة الاستعمالات",
-                category: "Maison Cuisine",
-                price: 58.0,
-                oldPrice: 95.0,
-                offer2Price: 105.0
-            },
-            {
-                image: "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=500&q=80",
-                title: "زوة كهربائية وسخان كاس",
-                category: "Maison Cuisine Gadgets",
-                price: 38.9,
-                oldPrice: 70.0,
-                offer2Price: 68.0
-            },
-            {
-                image: "https://images.unsplash.com/photo-1593305841991-05c297ba4575?auto=format&fit=crop&w=500&q=80",
-                title: "Game Stick ألعاب الفيديو",
-                category: "Accessoires",
-                price: 98.0,
-                oldPrice: 140.0,
-                offer2Price: 180.0
-            },
-            {
-                image: "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=500&q=80",
-                title: "مبرد أظافر كهربائي محمول",
-                category: "Beauté Make-up",
-                price: 29.9,
-                oldPrice: 59.8,
-                offer2Price: 52.0
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function checkAdminAccess() {
+            const params = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
+            if (params.get("admin") === ADMIN_PASS || sessionStorage.getItem("tm_admin") === "1") {
+                document.body.classList.add("is-admin");
+                sessionStorage.setItem("tm_admin", "1");
+            } else {
+                document.body.classList.remove("is-admin");
             }
-        ];
+        }
 
-        let cartItems = [];
-        let selectedProduct = null;
-        let activeCartIndex = -1;
-        let isCartCheckout = false;
+        function logoutAdmin() {
+            sessionStorage.removeItem("tm_admin");
+            document.body.classList.remove("is-admin");
+            history.replaceState(null, "", window.location.pathname + window.location.search);
+        }
 
-        function renderProducts(list = products) {
+        function openAdmin() {
+            if (document.body.classList.contains("is-admin")) {
+                document.getElementById("admin-modal").style.display = "flex";
+            }
+        }
+
+        function closeAdmin() {
+            document.getElementById("admin-modal").style.display = "none";
+        }
+
+        function filesToBase64(files) {
+            return Promise.all([...files].map(file => new Promise((res, rej) => {
+                const reader = new FileReader();
+                reader.onload = () => res(reader.result);
+                reader.onerror = rej;
+                reader.readAsDataURL(file);
+            })));
+        }
+
+        async function publishProduct() {
+            if (!document.body.classList.contains("is-admin")) return;
+            const name = document.getElementById("p-name").value.trim();
+            const price = parseFloat(document.getElementById("p-price").value);
+            const colors = document.getElementById("p-colors").value.trim();
+            const shipping = parseFloat(document.getElementById("p-shipping").value);
+            const description = document.getElementById("p-desc").value.trim();
+            const files = document.getElementById("p-images").files;
+
+            if (!name || isNaN(price)) return alert("عمّر الاسم والسومة!");
+
+            const btn = document.getElementById("pub-btn");
+            btn.disabled = true;
+            btn.textContent = "جاري النشر...";
+            try {
+                const images = files.length ? await filesToBase64(files) : [];
+                const res = await fetch(`${SB_URL}/rest/v1/products`, {
+                    method: "POST",
+                    headers: {
+                        "apikey": SB_KEY,
+                        "Authorization": `Bearer ${SB_KEY}`,
+                        "Content-Type": "application/json",
+                        "Prefer": "return=minimal"
+                    },
+                    body: JSON.stringify({ name, price, colors, shipping, description, images })
+                });
+                if (!res.ok) throw new Error(await res.text());
+                ["p-name","p-price","p-colors","p-desc","p-images"].forEach(id => document.getElementById(id).value = "");
+                closeAdmin();
+                loadProducts();
+            } catch (e) {
+                alert("خطأ: " + (e.message || e));
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Publier";
+            }
+        }
+
+        async function deleteProduct(id) {
+            if (!document.body.classList.contains("is-admin") || !confirm("متأكد تحب تفسخ المنتوج هذا؟")) return;
+            await fetch(`${SB_URL}/rest/v1/products?id=eq.${id}`, {
+                method: "DELETE",
+                headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` }
+            });
+            loadProducts();
+        }
+
+        function renderProducts(list) {
             const grid = document.getElementById("productsGrid");
-            grid.innerHTML = "";
-
-            if (list.length === 0) {
-                grid.innerHTML = `<p style="grid-column: 1 / -1; text-align: center; color: #666; padding: 30px;">لا توجد منتجات في هذا القسم حالياً.</p>`;
+            if (!grid) return;
+            if (!list.length) {
+                grid.innerHTML = "<p style='grid-column:1/-1;text-align:center;color:#666;padding:30px;'>لا توجد منتجات معروضة حالياً.</p>";
                 return;
             }
-
-            list.forEach((p) => {
-                const realIndex = products.indexOf(p);
-                grid.innerHTML += `
+            grid.innerHTML = list.map(p => {
+                const imgs = Array.isArray(p.images) ? p.images.map(src => `<img src="${src}" alt="${escapeHtml(p.name)}">`).join("") : "";
+                const shipText = Number(p.shipping) === 0 ? "توصيل مجاني" : `توصيل ${Number(p.shipping || 8)} د.ت`;
+                const safeName = String(p.name || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+                const safeColors = String(p.colors || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+                return `
                     <div class="product-card">
-                        <div class="product-image">
-                            <img src="${p.image}" alt="${p.title}">
-                        </div>
-                        <div class="product-title">${p.title}</div>
-                        <div class="product-price">${Number(p.price).toFixed(1)} DT</div>
-                        <button type="button" class="add-to-cart-btn" onclick="openOrderByIndex(${realIndex})">أطلب توّا</button>
+                        <div class="product-image">${imgs}</div>
+                        <div class="product-title">${escapeHtml(p.name)}</div>
+                        <div class="product-price">${Number(p.price)} د.ت</div>
+                        <div class="product-meta">${shipText}${p.colors ? " • الألوان: " + escapeHtml(p.colors) : ""}</div>
+                        ${p.description ? `<div class="product-desc">${escapeHtml(p.description)}</div>` : `<div class="product-desc"></div>`}
+                        <button type="button" class="add-to-cart-btn" onclick="addToCart('${safeName}', ${Number(p.price)}, ${Number(p.shipping || 0)}, '${safeColors}')">أضف إلى السلة</button>
+                        <button type="button" class="sb-del" onclick="deleteProduct(${Number(p.id)})">حذف (أدمن)</button>
                     </div>
                 `;
-            });
+            }).join("");
         }
 
-        function updateCartBadge() {
-            const totalQty = cartItems.reduce((sum, item) => sum + item.qty, 0);
-            document.getElementById("cartCount").textContent = totalQty;
-        }
-
-        function renderCart() {
-            const listEl = document.getElementById("cartItemsList");
-            const totalEl = document.getElementById("cartTotalPrice");
-
-            if (cartItems.length === 0) {
-                listEl.innerHTML = `<p style="text-align:center; color:#666; padding:25px 10px;">السلة فارغة حالياً. انزل على "أطلب توّا" في أي منتج باش يتزاد هنا.</p>`;
-                totalEl.textContent = "0.00 DT";
-                return;
-            }
-
-            let total = 0;
-            listEl.innerHTML = "";
-
-            cartItems.forEach((item, idx) => {
-                const subtotal = Number(item.unitPrice) * item.qty;
-                total += subtotal;
-                listEl.innerHTML += `
-                    <div class="cart-item">
-                        <img src="${item.image}" alt="${item.title}">
-                        <div class="cart-item-info">
-                            <div class="cart-item-title">${item.title}</div>
-                            <div class="cart-item-meta">${item.offerText} (${Number(item.unitPrice).toFixed(2)} DT)</div>
-                        </div>
-                        <div class="qty-controls">
-                            <button type="button" class="qty-btn" onclick="changeCartQty(${idx}, -1)" title="نقص">-</button>
-                            <span class="qty-value">${item.qty}</span>
-                            <button type="button" class="qty-btn" onclick="changeCartQty(${idx}, 1)" title="زيد">+</button>
-                        </div>
-                        <div class="cart-item-price">${subtotal.toFixed(2)} DT</div>
-                        <button type="button" class="remove-item-btn" onclick="removeCartItem(${idx})" title="حذف">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </div>
-                `;
-            });
-
-            totalEl.textContent = total.toFixed(2) + " DT";
-        }
-
-        function changeCartQty(index, delta) {
-            if (!cartItems[index]) return;
-            cartItems[index].qty += delta;
-            if (cartItems[index].qty <= 0) {
-                cartItems.splice(index, 1);
-            }
-            updateCartBadge();
-            renderCart();
-        }
-
-        function openCartModal() {
-            renderCart();
-            document.getElementById("cartModal").style.display = "flex";
-        }
-
-        function closeCartModal() {
-            document.getElementById("cartModal").style.display = "none";
-        }
-
-        function removeCartItem(index) {
-            cartItems.splice(index, 1);
-            updateCartBadge();
-            renderCart();
+        function filterCatalog() {
+            const input = document.getElementById("searchInput");
+            const q = input ? input.value.trim().toLowerCase() : "";
+            const bar = document.getElementById("filterBar");
+            if (bar) bar.style.display = q ? "block" : "none";
+            if (!q) return renderProducts(supabaseProducts);
+            renderProducts(supabaseProducts.filter(p =>
+                (p.name || "").toLowerCase().includes(q) ||
+                (p.description || "").toLowerCase().includes(q) ||
+                (p.colors || "").toLowerCase().includes(q)
+            ));
         }
 
         function filterByCategory(cat) {
-            const filtered = products.filter((p) =>
-                (p.category || "").toLowerCase().includes(cat.toLowerCase())
-            );
-            renderProducts(filtered);
-            document.getElementById("sectionTitle").textContent = "قسم: " + cat;
-            document.getElementById("filterBar").style.display = "block";
-            document.getElementById("productsSection").scrollIntoView({ behavior: "smooth" });
+            const input = document.getElementById("searchInput");
+            if (input) input.value = cat;
+            const title = document.getElementById("sectionTitle");
+            if (title) title.textContent = "قسم: " + cat;
+            filterCatalog();
+            document.getElementById("productsSection")?.scrollIntoView({ behavior: "smooth" });
         }
 
         function filterOffers() {
-            const filtered = products.filter((p) => p.oldPrice && p.oldPrice > p.price);
-            renderProducts(filtered);
-            document.getElementById("sectionTitle").textContent = "🔥 Meilleures Offres";
-            document.getElementById("filterBar").style.display = "block";
-            document.getElementById("productsSection").scrollIntoView({ behavior: "smooth" });
+            const title = document.getElementById("sectionTitle");
+            if (title) title.textContent = "🔥 Meilleures Offres";
+            const bar = document.getElementById("filterBar");
+            if (bar) bar.style.display = "block";
+            renderProducts(supabaseProducts.filter(p => Number(p.shipping) === 0));
+            document.getElementById("productsSection")?.scrollIntoView({ behavior: "smooth" });
         }
 
         function resetFilter() {
-            renderProducts(products);
-            document.getElementById("sectionTitle").textContent = "أبرز المنتجات والعروض المميزة";
-            document.getElementById("filterBar").style.display = "none";
+            const input = document.getElementById("searchInput");
+            if (input) input.value = "";
+            const title = document.getElementById("sectionTitle");
+            if (title) title.textContent = "أبرز المنتجات والعروض المميزة";
+            const bar = document.getElementById("filterBar");
+            if (bar) bar.style.display = "none";
+            renderProducts(supabaseProducts);
         }
 
-        function addOrIncrementCartItem(title, image, offerText, unitPrice) {
-            const existingIndex = cartItems.findIndex(
-                (item) => item.title === title && item.offerText === offerText
-            );
-            if (existingIndex !== -1) {
-                cartItems[existingIndex].qty += 1;
-                return existingIndex;
-            } else {
-                cartItems.push({
-                    title,
-                    image,
-                    offerText,
-                    unitPrice: Number(unitPrice),
-                    qty: 1
+        async function loadProducts() {
+            const res = await fetch(`${SB_URL}/rest/v1/products?select=*&order=id.desc`, {
+                headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` }
+            });
+            if (!res.ok) return;
+            supabaseProducts = await res.json();
+            renderProducts(supabaseProducts);
+        }
+
+        function saveCart() {
+            localStorage.setItem("tm_cart", JSON.stringify(cart));
+            const badge = document.getElementById("cartCount");
+            if (badge) badge.textContent = cart.reduce((s, i) => s + i.qty, 0);
+        }
+
+        function hideCartToast() {
+            const toast = document.getElementById("cart-toast");
+            if (toast) toast.style.display = "none";
+        }
+
+        function addToCart(name, price, shipping = 8, colors = "") {
+            let selectedColor = "";
+            const colorList = String(colors || "").split(",").map(s => s.trim()).filter(Boolean);
+            if (colorList.length) {
+                const choice = prompt(`اختر اللون لـ "${name}":\n(${colorList.join(" - ")})`, colorList[0]);
+                if (choice === null) return;
+                selectedColor = choice.trim();
+            }
+            const existing = cart.find(i => i.name === name && i.color === selectedColor);
+            if (existing) existing.qty += 1;
+            else cart.push({ name, price: Number(price), shipping: Number(shipping), color: selectedColor, qty: 1 });
+            saveCart();
+
+            const toast = document.getElementById("cart-toast");
+            if (toast) {
+                toast.style.display = "block";
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(hideCartToast, 5000);
+            }
+        }
+
+        function changeQty(idx, delta) {
+            if (!cart[idx]) return;
+            cart[idx].qty += delta;
+            if (cart[idx].qty <= 0) cart.splice(idx, 1);
+            saveCart();
+            renderCart();
+        }
+
+        function renderCart() {
+            const list = document.getElementById("cartItemsList");
+            const totalEl = document.getElementById("cartTotalPrice");
+            if (!list || !totalEl) return;
+            if (!cart.length) {
+                list.innerHTML = "<p style='text-align:center;color:#666;padding:20px;'>السلة فارغة حالياً.</p>";
+                totalEl.textContent = "0.00 DT";
+                return;
+            }
+            const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+            const maxShip = Math.max(...cart.map(i => i.shipping || 0));
+            list.innerHTML = cart.map((i, idx) => `
+                <div class="cart-item">
+                    <div>
+                        <strong>${escapeHtml(i.name)}</strong>${i.color ? ` <small>(${escapeHtml(i.color)})</small>` : ""}<br>
+                        <span style="color:#555;">${i.price} د.ت × ${i.qty} = ${i.price * i.qty} د.ت</span>
+                    </div>
+                    <div class="qty-controls">
+                        <button type="button" class="qty-btn" onclick="changeQty(${idx}, -1)">-</button>
+                        <span>${i.qty}</span>
+                        <button type="button" class="qty-btn" onclick="changeQty(${idx}, 1)">+</button>
+                    </div>
+                </div>
+            `).join("");
+            totalEl.textContent = `${subtotal + maxShip} DT (توصيل ${maxShip} DT)`;
+        }
+
+        function openCartModal() { renderCart(); document.getElementById("cartModal").style.display = "flex"; }
+        function closeCartModal() { document.getElementById("cartModal").style.display = "none"; }
+        function openCheckoutFromCart() { if (!cart.length) return alert("السلة فارغة!"); closeCartModal(); document.getElementById("orderModal").style.display = "flex"; }
+        function closeOrderModal() { document.getElementById("orderModal").style.display = "none"; }
+
+        async function submitOrder(e) {
+            e.preventDefault();
+            if (!cart.length) return;
+            const first_name = document.getElementById("clientFirstName").value.trim();
+            const last_name = document.getElementById("clientLastName").value.trim();
+            const phone = document.getElementById("clientPhone").value.trim();
+            const gov = document.getElementById("clientGov").value;
+            const addr = document.getElementById("clientAddress").value.trim();
+
+            const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+            const maxShip = Math.max(...cart.map(i => i.shipping || 0));
+            const summaryName = cart.map(i => `${i.name} (×${i.qty}${i.color ? " - " + i.color : ""})`).join(" | ");
+
+            const btn = document.getElementById("submitOrderBtn");
+            btn.disabled = true;
+            btn.textContent = "جاري الإرسال...";
+            try {
+                const res = await fetch(`${SB_URL}/rest/v1/orders`, {
+                    method: "POST",
+                    headers: {
+                        "apikey": SB_KEY,
+                        "Authorization": `Bearer ${SB_KEY}`,
+                        "Content-Type": "application/json",
+                        "Prefer": "return=minimal"
+                    },
+                    body: JSON.stringify({
+                        product_name: summaryName,
+                        price: subtotal,
+                        shipping: maxShip,
+                        color: "",
+                        first_name,
+                        last_name,
+                        phone,
+                        address: `${gov} - ${addr}`
+                    })
                 });
-                return cartItems.length - 1;
-            }
-        }
-
-        function openOrderByIndex(index) {
-            const p = products[index];
-            if (!p) return;
-            selectedProduct = p;
-            isCartCheckout = false;
-
-            document.getElementById("modalOffersWrapper").style.display = "block";
-
-            const offer1Price = Number(p.price);
-            const offer2Price = Number(p.offer2Price || p.price * 1.8);
-
-            activeCartIndex = addOrIncrementCartItem(p.title, p.image, "Acheter 1", offer1Price);
-            updateCartBadge();
-
-            document.getElementById("modalProductTitle").textContent = p.title;
-            document.getElementById("price1").textContent = offer1Price.toFixed(2) + " DT";
-            document.getElementById("oldPrice1").textContent = Number(p.oldPrice || p.price * 2).toFixed(2) + " DT";
-            document.getElementById("price2").textContent = offer2Price.toFixed(2) + " DT";
-            document.getElementById("oldPrice2").textContent = (offer2Price * 1.15).toFixed(2) + " DT";
-
-            const boxes = document.querySelectorAll(".offer-box");
-            if (boxes.length > 0) {
-                selectOffer(boxes[0], true);
-            }
-
-            document.getElementById("orderModal").style.display = "flex";
-        }
-
-        function closeOrderModal() {
-            document.getElementById("orderModal").style.display = "none";
-        }
-
-        function selectOffer(element, skipCartUpdate = false) {
-            document.querySelectorAll(".offer-box").forEach((box) => {
-                box.classList.remove("active");
-                const radio = box.querySelector('input[type="radio"]');
-                if (radio) radio.checked = false;
-            });
-            element.classList.add("active");
-            const activeRadio = element.querySelector('input[type="radio"]');
-            if (activeRadio) activeRadio.checked = true;
-
-            if (!skipCartUpdate && !isCartCheckout && selectedProduct && cartItems[activeCartIndex]) {
-                const offerNum = element.getAttribute("data-offer");
-                const targetItem = cartItems[activeCartIndex];
-                if (offerNum === "2") {
-                    targetItem.offerText = "Acheter 2 avec réduction";
-                    targetItem.unitPrice = Number(selectedProduct.offer2Price || selectedProduct.price * 1.8);
-                } else {
-                    targetItem.offerText = "Acheter 1";
-                    targetItem.unitPrice = Number(selectedProduct.price);
-                }
-            }
-        }
-
-        function getOrderDetails() {
-            const name = document.getElementById("clientName").value.trim() || "غير محدد";
-            const phone = document.getElementById("clientPhone").value.trim() || "غير محدد";
-            const phone2 = document.getElementById("clientPhone2").value.trim() || "لا يوجد";
-            const gov = document.getElementById("clientGov").value || "غير محدد";
-            const address = document.getElementById("clientAddress").value.trim() || "غير محدد";
-
-            let summaryLines = "";
-            let totalAmount = 0;
-
-            if (isCartCheckout && cartItems.length > 0) {
-                summaryLines = cartItems.map((item, i) => {
-                    const sub = Number(item.unitPrice) * item.qty;
-                    totalAmount += sub;
-                    return `  ${i + 1}) ${item.title} (×${item.qty}) - ${item.offerText} (${sub.toFixed(2)} DT)`;
-                }).join("\n");
-            } else {
-                const productTitle = selectedProduct ? selectedProduct.title : "منتج";
-                const activeBox = document.querySelector(".offer-box.active");
-                const offerText = activeBox?.querySelector(".offer-details span")?.textContent || "Acheter 1";
-                const offerPriceText = activeBox?.querySelector(".current-price")?.textContent || "0.00 DT";
-                totalAmount = parseFloat(offerPriceText) || 0;
-                summaryLines = `  - المنتج: ${productTitle}\n  - العرض: ${offerText} (${offerPriceText})`;
-            }
-
-            return {
-                name,
-                phone,
-                phone2,
-                gov,
-                address,
-                summaryLines,
-                totalAmount: totalAmount.toFixed(2) + " DT"
-            };
-        }
-
-        function formatOrderMessage(data) {
-            return `طلب جديد من Tunisia Marketing:\n` +
-                   `${data.summaryLines}\n` +
-                   `- المجموع: ${data.totalAmount}\n` +
-                   `- الاسم: ${data.name}\n` +
-                   `- الهاتف: ${data.phone}\n` +
-                   `- هاتف إضافي: ${data.phone2}\n` +
-                   `- الولاية: ${data.gov}\n` +
-                   `- العنوان: ${data.address}`;
-        }
-
-        document.addEventListener("DOMContentLoaded", function () {
-            renderProducts();
-            updateCartBadge();
-
-            document.getElementById("openCartBtn").addEventListener("click", function (e) {
-                e.preventDefault();
-                openCartModal();
-            });
-
-            document.getElementById("closeCartBtn").addEventListener("click", closeCartModal);
-
-            document.getElementById("cartModal").addEventListener("click", function (e) {
-                if (e.target === this) closeCartModal();
-            });
-
-            document.getElementById("checkoutCartBtn").addEventListener("click", function () {
-                if (cartItems.length === 0) {
-                    alert("السلة فارغة! اختر منتجاً أولاً.");
-                    return;
-                }
-                isCartCheckout = true;
-                closeCartModal();
-
-                const totalQty = cartItems.reduce((sum, item) => sum + item.qty, 0);
-                const total = cartItems.reduce((sum, item) => sum + (Number(item.unitPrice) * item.qty), 0);
-
-                document.getElementById("modalOffersWrapper").style.display = "none";
-                document.getElementById("modalProductTitle").textContent = `إتمام الطلب (${totalQty} قطع) - المجموع: ${total.toFixed(2)} DT`;
-
-                document.getElementById("orderModal").style.display = "flex";
-            });
-
-            document.getElementById("shopNowBtn").addEventListener("click", function () {
-                document.getElementById("productsSection").scrollIntoView({ behavior: "smooth" });
-            });
-
-            document.getElementById("closeModalBtn").addEventListener("click", closeOrderModal);
-
-            document.getElementById("orderModal").addEventListener("click", function (e) {
-                if (e.target === this) closeOrderModal();
-            });
-
-            document.getElementById("orderForm").addEventListener("submit", function (e) {
-                e.preventDefault();
-                const data = getOrderDetails();
-                const message = formatOrderMessage(data);
-
-                const targetUrl = (MESSENGER_TARGET && MESSENGER_TARGET !== "PAGE_USERNAME_OR_ID")
-                    ? `https://m.me/${encodeURIComponent(MESSENGER_TARGET)}?text=${encodeURIComponent(message)}`
-                    : FB_PAGE_URL;
-
-                window.open(targetUrl, "_blank");
-                this.reset();
+                if (!res.ok) throw new Error(await res.text());
+                alert("تم تسجيل طلبك بنجاح!");
+                cart = [];
+                saveCart();
                 closeOrderModal();
-            });
+                document.getElementById("orderForm").reset();
+            } catch (err) {
+                alert("خطأ: " + (err.message || err));
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "تأكيد الطلب";
+            }
+        }
 
-            document.getElementById("whatsappBtn").addEventListener("click", function () {
-                const data = getOrderDetails();
-                const message = formatOrderMessage(data);
-                const waUrl = `https://wa.me/21622913440?text=${encodeURIComponent(message)}`;
-                window.open(waUrl, "_blank");
+        async function openOrdersList() {
+            if (!document.body.classList.contains("is-admin")) return;
+            document.getElementById("orders-modal").style.display = "flex";
+            const box = document.getElementById("orders-list");
+            box.textContent = "جاري التحميل...";
+            const res = await fetch(`${SB_URL}/rest/v1/orders?select=*&order=id.desc`, {
+                headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` }
             });
+            const rows = await res.json();
+            box.innerHTML = rows.length ? rows.map(r => `
+                <div class="order-item">
+                    <strong>${escapeHtml(r.product_name)}</strong> — ${r.price} د.ت (+${r.shipping} توصيل)<br>
+                    الزبون: ${escapeHtml(r.first_name)} ${escapeHtml(r.last_name)} | ${escapeHtml(r.phone)}<br>
+                    العنوان: ${escapeHtml(r.address)}
+                </div>
+            `).join("") : "لا توجد طلبات بعد.";
+        }
 
-            document.getElementById("searchInput").addEventListener("input", function () {
-                const q = this.value.trim().toLowerCase();
-                const filtered = products.filter((p) => p.title.toLowerCase().includes(q));
-                renderProducts(filtered);
-            });
-        });
+        checkAdminAccess();
+        window.addEventListener("hashchange", checkAdminAccess);
+        saveCart();
+        loadProducts();
     </script>
 <style>
   #admin-float-btn,
