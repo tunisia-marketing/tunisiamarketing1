@@ -312,6 +312,28 @@
             flex-shrink: 0;
         }
         .detail-thumbs img.active { border-color: #ffcc00; }
+        .color-palette {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin: 6px 10px 10px;
+        }
+        .color-swatch {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid #d1d5db;
+            cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        }
+        .color-swatch:hover { transform: scale(1.12); }
+        .color-swatch.selected {
+            border-color: #0b132b;
+            box-shadow: 0 0 0 2px #ffcc00;
+            transform: scale(1.15);
+        }
     </style>
 </head>
 <body>
@@ -546,6 +568,28 @@
                 .replace(/>/g, "&gt;")
                 .replace(/"/g, "&quot;");
         }
+    .color-palette {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin: 6px 10px 10px;
+        }
+        .color-swatch {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid #d1d5db;
+            cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        }
+        .color-swatch:hover { transform: scale(1.12); }
+        .color-swatch.selected {
+            border-color: #0b132b;
+            box-shadow: 0 0 0 2px #ffcc00;
+            transform: scale(1.15);
+        }
 
         function checkAdminAccess() {
             const params = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
@@ -629,13 +673,28 @@
             loadProducts();
         }
 
-        function renderProducts(list) {
-            const grid = document.getElementById("productsGrid");
-            if (!grid) return;
-            if (!list.length) {
-                grid.innerHTML = "<p style='grid-column:1/-1;text-align:center;color:#666;padding:30px;'>لا توجد منتجات معروضة حالياً.</p>";
-                return;
-            }
+       .color-palette {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin: 6px 10px 10px;
+        }
+        .color-swatch {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid #d1d5db;
+            cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        }
+        .color-swatch:hover { transform: scale(1.12); }
+        .color-swatch.selected {
+            border-color: #0b132b;
+            box-shadow: 0 0 0 2px #ffcc00;
+            transform: scale(1.15);
+        }
             grid.innerHTML = list.map(p => {
                 const imgs = Array.isArray(p.images) ? p.images.map(src => `<img src="${src}" alt="${escapeHtml(p.name)}">`).join("") : "";
                 const shipText = Number(p.shipping) === 0 ? "توصيل مجاني" : `توصيل ${Number(p.shipping || 8)} د.ت`;
